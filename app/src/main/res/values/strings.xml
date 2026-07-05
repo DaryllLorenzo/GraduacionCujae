@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">QR Scanner</string>
+    <string name="app_name">Graduacion CUJAE</string>
     <string name="scan_prompt">Apunta la cámara a un código QR</string>
     <string name="camera_permission_required">Se requiere permiso de cámara para escanear códigos QR</string>
     <string name="camera_permission_denied">Permiso de cámara denegado</string>
