@@ -29,3 +29,11 @@
 # Keep CameraX classes
 -keep class androidx.camera.** { *; }
 -dontwarn androidx.camera.**
+
+# Keep PostgreSQL JDBC driver
+-keep class org.postgresql.** { *; }
+-dontwarn org.postgresql.**
+
+# Keep JDBC interfaces
+-keep class java.sql.** { *; }
+-dontwarn java.sql.**

@@ -13,7 +13,10 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
+import com.miapp.data.database.DatabaseHelper
 import com.miapp.data.database.DatabaseInitializer
+import com.miapp.data.model.AppMode
+import com.miapp.data.repository.ServerRepository
 import com.miapp.data.repository.UserRepository
 import com.miapp.ui.settings.SettingsActivity
 import com.miapp.util.QrParser
@@ -22,12 +25,13 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var barcodeView: DecoratedBarcodeView
     private lateinit var tvScannedText: TextView
+    private lateinit var tvCurrentMode: TextView
     private lateinit var fabSettings: FloatingActionButton
     private lateinit var userRepository: UserRepository
 
     private var lastProcessedQr: String? = null
     private var lastProcessedTime: Long = 0
-    private val COOLDOWN_MS = 3000L // 3 seconds cooldown
+    private val COOLDOWN_MS = 3000L
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -52,86 +56,28 @@ class MainActivity : AppCompatActivity() {
 
         barcodeView = findViewById(R.id.barcodeView)
         tvScannedText = findViewById(R.id.tvScannedText)
+        tvCurrentMode = findViewById(R.id.tvCurrentMode)
         fabSettings = findViewById(R.id.fabSettings)
 
-        // Initialize database
         DatabaseInitializer.initializeDatabase(this)
         userRepository = UserRepository(this)
 
-        // Setup settings button
         fabSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        // Check camera permission
-        if (ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.CAMERA
-            ) == PackageManager.PERMISSION_GRANTED
-        ) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startScanning()
         } else {
             requestPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
-    private fun processQrCode(qrString: String) {
-        val currentTime = System.currentTimeMillis()
-        
-        // Check cooldown to prevent duplicate scans
-        if (qrString == lastProcessedQr && (currentTime - lastProcessedTime) < COOLDOWN_MS) {
-            return // Skip processing if same QR was recently processed
-        }
-        
-        val qrData = QrParser.parseQrData(qrString)
-        
-        if (qrData != null && qrData.email != null) {
-            val user = userRepository.findUserByEmail(qrData.email)
-            
-            if (user != null) {
-                // User found - confirm and delete
-                userRepository.deleteUser(user)
-                tvScannedText.text = "✓ Confirmado - ${user.name} (${user.email})"
-                tvScannedText.setBackgroundColor(android.graphics.Color.parseColor("#4CAF50"))
-                tvScannedText.setTextColor(android.graphics.Color.WHITE)
-                
-                // Update cooldown tracking
-                lastProcessedQr = qrString
-                lastProcessedTime = currentTime
-            } else {
-                // User not found - error
-                tvScannedText.text = "✗ No hay coincidencias - Entrada no válida"
-                tvScannedText.setBackgroundColor(android.graphics.Color.parseColor("#F44336"))
-                tvScannedText.setTextColor(android.graphics.Color.WHITE)
-                
-                // Update cooldown tracking for invalid QRs too
-                lastProcessedQr = qrString
-                lastProcessedTime = currentTime
-            }
-        } else {
-            // Invalid QR format
-            tvScannedText.text = "✗ Formato QR inválido"
-            tvScannedText.setBackgroundColor(android.graphics.Color.parseColor("#FF9800"))
-            tvScannedText.setTextColor(android.graphics.Color.WHITE)
-            
-            // Update cooldown tracking for invalid format
-            lastProcessedQr = qrString
-            lastProcessedTime = currentTime
-        }
-    }
-
-    private fun startScanning() {
-        barcodeView.decodeContinuous(callback)
-        barcodeView.resume()
-    }
-
     override fun onResume() {
         super.onResume()
         barcodeView.resume()
-        // Reset text color and cooldown on resume
-        tvScannedText.setBackgroundColor(android.graphics.Color.WHITE)
-        tvScannedText.setTextColor(android.graphics.Color.BLACK)
-        tvScannedText.text = getString(R.string.scan_prompt)
+        resetScanDisplay()
+        updateModeIndicator()
         lastProcessedQr = null
         lastProcessedTime = 0
     }
@@ -144,5 +90,105 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         userRepository.close()
+    }
+
+    // ── Lógica de escaneo ────────────────────────────────────────────────────
+
+    private fun processQrCode(qrString: String) {
+        val currentTime = System.currentTimeMillis()
+        if (qrString == lastProcessedQr && (currentTime - lastProcessedTime) < COOLDOWN_MS) return
+
+        val qrData = QrParser.parseQrData(qrString)
+        if (qrData == null || qrData.id == null || qrData.code == null) {
+            showResult("✗ Formato QR inválido", "#FF9800")
+            updateCooldown(qrString, currentTime)
+            return
+        }
+
+        when (userRepository.getAppMode()) {
+            AppMode.LOCAL -> processLocal(qrData.id, qrData.code, qrString, currentTime)
+            AppMode.SERVER -> processServer(qrData.id, qrData.code, qrString, currentTime)
+        }
+    }
+
+    /** Verificación en modo local contra SQLite. */
+    private fun processLocal(consecutivo: Int, uuid: String, rawQr: String, time: Long) {
+        val user = userRepository.findUserByConsecutivoAndUuid(consecutivo, uuid)
+        if (user != null) {
+            userRepository.deleteUser(user)
+            showResult("✓ Entrada válida — #${user.consecutivo}", "#4CAF50")
+        } else {
+            showResult("✗ Entrada no válida", "#F44336")
+        }
+        updateCooldown(rawQr, time)
+    }
+
+    /**
+     * Verificación en modo servidor contra PostgreSQL.
+     * Se ejecuta en un hilo secundario para no bloquear la UI.
+     */
+    private fun processServer(consecutivo: Int, uuid: String, rawQr: String, time: Long) {
+        showResult("⏳ Verificando en servidor...", "#2196F3")
+        updateCooldown(rawQr, time)
+
+        Thread {
+            val dbHelper = DatabaseHelper(this)
+            val serverRepo = ServerRepository.fromConfig(dbHelper)
+
+            try {
+                serverRepo.connect()
+                val result = serverRepo.verifyAndConsume(consecutivo, uuid)
+                serverRepo.disconnect()
+                dbHelper.close()
+
+                runOnUiThread {
+                    when (result) {
+                        is ServerRepository.ServerResult.Success ->
+                            showResult("✓ Entrada válida — #${result.user.consecutivo}", "#4CAF50")
+
+                        is ServerRepository.ServerResult.NotFound ->
+                            showResult("✗ Entrada no válida", "#F44336")
+
+                        is ServerRepository.ServerResult.Error ->
+                            showResult("✗ Error servidor: ${result.message}", "#F44336")
+                    }
+                }
+            } catch (e: Exception) {
+                serverRepo.disconnect()
+                dbHelper.close()
+                runOnUiThread {
+                    showResult("✗ No se pudo conectar al servidor", "#F44336")
+                }
+            }
+        }.start()
+    }
+
+    // ── UI helpers ───────────────────────────────────────────────────────────
+
+    private fun showResult(text: String, colorHex: String) {
+        tvScannedText.text = text
+        tvScannedText.setBackgroundColor(android.graphics.Color.parseColor(colorHex))
+        tvScannedText.setTextColor(android.graphics.Color.WHITE)
+    }
+
+    private fun resetScanDisplay() {
+        tvScannedText.setBackgroundColor(android.graphics.Color.WHITE)
+        tvScannedText.setTextColor(android.graphics.Color.BLACK)
+        tvScannedText.text = getString(R.string.scan_prompt)
+    }
+
+    private fun updateModeIndicator() {
+        val mode = userRepository.getAppMode()
+        tvCurrentMode.text = "Modo: ${mode.displayName}"
+    }
+
+    private fun updateCooldown(qr: String, time: Long) {
+        lastProcessedQr = qr
+        lastProcessedTime = time
+    }
+
+    private fun startScanning() {
+        barcodeView.decodeContinuous(callback)
+        barcodeView.resume()
     }
 }

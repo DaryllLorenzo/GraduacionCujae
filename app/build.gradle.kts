@@ -40,6 +40,16 @@ android {
     buildFeatures {
         viewBinding = true
     }
+
+    packaging {
+        resources {
+            // El driver PostgreSQL incluye archivos duplicados de servicios SSL
+            excludes += "META-INF/NOTICE"
+            excludes += "META-INF/LICENSE"
+            excludes += "META-INF/INDEX.LIST"
+            excludes += "META-INF/io.netty.versions.properties"
+        }
+    }
     
     // Enable APK splits to reduce size by architecture
     splits {
@@ -70,6 +80,10 @@ dependencies {
     
     // Gson for JSON parsing
     implementation("com.google.code.gson:gson:2.10.1")
+
+    // PostgreSQL JDBC driver (para modo servidor - conexión directa a BD remota)
+    // Se excluye el módulo GSS/Kerberos que no es compatible con Android < API 26
+    implementation("org.postgresql:postgresql:42.2.27")
     
     // Testing
     testImplementation("junit:junit:4.13.2")
