@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.TextView
 import android.widget.Toast
@@ -36,6 +38,11 @@ class MainActivity : AppCompatActivity() {
     private var lastProcessedQr: String? = null
     private var lastProcessedTime: Long = 0
     private val COOLDOWN_MS = 3000L
+
+    // Tiempo que el resultado permanece visible antes de resetear (ms)
+    private val RESULT_DISPLAY_MS = 1500L
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var isProcessing = false
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -84,6 +91,7 @@ class MainActivity : AppCompatActivity() {
         updateModeIndicator()
         lastProcessedQr = null
         lastProcessedTime = 0
+        isProcessing = false
     }
 
     override fun onPause() {
@@ -99,12 +107,16 @@ class MainActivity : AppCompatActivity() {
     // ── Lógica de escaneo ────────────────────────────────────────────────────
 
     private fun processQrCode(qrString: String) {
+        if (isProcessing) return
+
         val currentTime = System.currentTimeMillis()
         if (qrString == lastProcessedQr && (currentTime - lastProcessedTime) < COOLDOWN_MS) return
 
+        isProcessing = true
+
         val qrData = QrParser.parseQrData(qrString)
         if (qrData == null || qrData.id == null || qrData.code == null) {
-            showResult("✗ Formato QR inválido", "#FF9800")
+            showResultAndReset("✗ Formato QR inválido", "#FF9800")
             updateCooldown(qrString, currentTime)
             return
         }
@@ -120,9 +132,9 @@ class MainActivity : AppCompatActivity() {
         val user = userRepository.findUserByConsecutivoAndUuid(consecutivo, uuid)
         if (user != null) {
             userRepository.deleteUser(user)
-            showResult("✓ Entrada válida — #${user.consecutivo}", "#4CAF50")
+            showResultAndReset("✓ Entrada válida — #${user.consecutivo}", "#4CAF50")
         } else {
-            showResult("✗ Entrada no válida", "#F44336")
+            showResultAndReset("✗ Entrada no válida", "#F44336")
         }
         updateCooldown(rawQr, time)
     }
@@ -150,19 +162,19 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     when (result) {
                         is ApiRepository.ApiResult.Success ->
-                            showResult("✓ Entrada válida — #${result.user.consecutivo}", "#4CAF50")
+                            showResultAndReset("✓ Entrada válida — #${result.user.consecutivo}", "#4CAF50")
 
                         is ApiRepository.ApiResult.NotFound ->
-                            showResult("✗ Entrada no válida", "#F44336")
+                            showResultAndReset("✗ Entrada no válida", "#F44336")
 
                         is ApiRepository.ApiResult.Error ->
-                            showResult("✗ Error servidor: ${result.message}", "#F44336")
+                            showResultAndReset("✗ Error servidor: ${result.message}", "#F44336")
                     }
                 }
             } catch (e: Exception) {
                 Log.e("MainActivity", "Error en processServer", e)
                 runOnUiThread {
-                    showResult("✗ Error de conexión: ${e.message}", "#F44336")
+                    showResultAndReset("✗ Error de conexión: ${e.message}", "#F44336")
                 }
             }
         }
@@ -174,6 +186,19 @@ class MainActivity : AppCompatActivity() {
         tvScannedText.text = text
         tvScannedText.setBackgroundColor(android.graphics.Color.parseColor(colorHex))
         tvScannedText.setTextColor(android.graphics.Color.WHITE)
+    }
+
+    /**
+     * Muestra el resultado, espera [RESULT_DISPLAY_MS], hace un breve flash al
+     * estado neutro (feedback visual de "nuevo escaneo") y reanuda la cámara.
+     */
+    private fun showResultAndReset(text: String, colorHex: String) {
+        showResult(text, colorHex)
+        mainHandler.removeCallbacksAndMessages(null)
+        mainHandler.postDelayed({
+            resetScanDisplay()
+            isProcessing = false
+        }, RESULT_DISPLAY_MS)
     }
 
     private fun resetScanDisplay() {
