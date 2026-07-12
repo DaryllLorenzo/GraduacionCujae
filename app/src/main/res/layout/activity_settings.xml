@@ -70,7 +70,7 @@
             android:background="#DDDDDD"
             android:layout_marginBottom="24dp" />
 
-        <!-- ── Sección: Credenciales del servidor (visible solo en modo Servidor) ── -->
+        <!-- ── Sección: Configuración API (visible solo en modo Servidor) ── -->
         <LinearLayout
             android:id="@+id/serverCredentialsSection"
             android:layout_width="match_parent"
@@ -81,7 +81,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Conexión al servidor"
+                android:text="Conexión a API"
                 android:textSize="16sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="12dp" />
@@ -114,63 +114,15 @@
                 android:id="@+id/etPort"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="ej. 5432"
+                android:hint="ej. 3000"
                 android:inputType="number"
-                android:layout_marginBottom="12dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Base de datos"
-                android:textSize="13sp"
-                android:textColor="#777777"
-                android:layout_marginBottom="4dp" />
-
-            <EditText
-                android:id="@+id/etDatabase"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="ej. graduation"
-                android:inputType="text"
-                android:layout_marginBottom="12dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Usuario"
-                android:textSize="13sp"
-                android:textColor="#777777"
-                android:layout_marginBottom="4dp" />
-
-            <EditText
-                android:id="@+id/etUser"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="ej. postgres"
-                android:inputType="text"
-                android:layout_marginBottom="12dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Contraseña"
-                android:textSize="13sp"
-                android:textColor="#777777"
-                android:layout_marginBottom="4dp" />
-
-            <EditText
-                android:id="@+id/etPassword"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="contraseña"
-                android:inputType="textPassword"
                 android:layout_marginBottom="16dp" />
 
             <Button
                 android:id="@+id/btnSaveCredentials"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Guardar credenciales"
+                android:text="Guardar configuración API"
                 android:layout_marginBottom="24dp" />
 
             <View

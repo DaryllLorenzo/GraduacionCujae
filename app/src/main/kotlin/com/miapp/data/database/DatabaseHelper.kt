@@ -28,12 +28,9 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
         // Clave para el modo activo
         const val KEY_APP_MODE = "app_mode"
 
-        // Credenciales del servidor (guardadas en la tabla config)
-        const val KEY_SERVER_HOST = "server_host"
-        const val KEY_SERVER_PORT = "server_port"
-        const val KEY_SERVER_DB = "server_db"
-        const val KEY_SERVER_USER = "server_user"
-        const val KEY_SERVER_PASSWORD = "server_password"
+        // Configuración de API REST
+        const val KEY_API_HOST = "api_host"
+        const val KEY_API_PORT = "api_port"
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -60,12 +57,9 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
         // Insertar modo por defecto: LOCAL
         db.execSQL("INSERT INTO $TABLE_CONFIG ($CONFIG_KEY, $CONFIG_VALUE) VALUES ('$KEY_APP_MODE', '${AppMode.LOCAL.value}')")
 
-        // Insertar valores por defecto de credenciales del servidor
-        db.execSQL("INSERT INTO $TABLE_CONFIG ($CONFIG_KEY, $CONFIG_VALUE) VALUES ('$KEY_SERVER_HOST', '192.168.1.100')")
-        db.execSQL("INSERT INTO $TABLE_CONFIG ($CONFIG_KEY, $CONFIG_VALUE) VALUES ('$KEY_SERVER_PORT', '5432')")
-        db.execSQL("INSERT INTO $TABLE_CONFIG ($CONFIG_KEY, $CONFIG_VALUE) VALUES ('$KEY_SERVER_DB', 'graduation')")
-        db.execSQL("INSERT INTO $TABLE_CONFIG ($CONFIG_KEY, $CONFIG_VALUE) VALUES ('$KEY_SERVER_USER', 'postgres')")
-        db.execSQL("INSERT INTO $TABLE_CONFIG ($CONFIG_KEY, $CONFIG_VALUE) VALUES ('$KEY_SERVER_PASSWORD', '')")
+        // Insertar valores por defecto de API REST
+        db.execSQL("INSERT INTO $TABLE_CONFIG ($CONFIG_KEY, $CONFIG_VALUE) VALUES ('$KEY_API_HOST', '192.168.1.100')")
+        db.execSQL("INSERT INTO $TABLE_CONFIG ($CONFIG_KEY, $CONFIG_VALUE) VALUES ('$KEY_API_PORT', '3000')")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {

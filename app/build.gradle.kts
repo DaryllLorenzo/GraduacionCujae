@@ -43,11 +43,9 @@ android {
 
     packaging {
         resources {
-            // El driver PostgreSQL incluye archivos duplicados de servicios SSL
             excludes += "META-INF/NOTICE"
             excludes += "META-INF/LICENSE"
             excludes += "META-INF/INDEX.LIST"
-            excludes += "META-INF/io.netty.versions.properties"
         }
     }
     
@@ -81,9 +79,14 @@ dependencies {
     // Gson for JSON parsing
     implementation("com.google.code.gson:gson:2.10.1")
 
-    // PostgreSQL JDBC driver (para modo servidor - conexión directa a BD remota)
-    // Se excluye el módulo GSS/Kerberos que no es compatible con Android < API 26
-    implementation("org.postgresql:postgresql:42.2.27")
+    // Retrofit para llamadas a API REST
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
+    // Coroutines para operaciones asíncronas
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     
     // Testing
     testImplementation("junit:junit:4.13.2")

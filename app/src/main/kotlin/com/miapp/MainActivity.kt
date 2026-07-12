@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.util.Log
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,10 +17,13 @@ import com.journeyapps.barcodescanner.DecoratedBarcodeView
 import com.miapp.data.database.DatabaseHelper
 import com.miapp.data.database.DatabaseInitializer
 import com.miapp.data.model.AppMode
-import com.miapp.data.repository.ServerRepository
+import com.miapp.data.repository.ApiRepository
 import com.miapp.data.repository.UserRepository
 import com.miapp.ui.settings.SettingsActivity
 import com.miapp.util.QrParser
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
@@ -124,43 +128,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Verificación en modo servidor contra PostgreSQL.
-     * Se ejecuta en un hilo secundario para no bloquear la UI.
+     * Verificación en modo servidor contra API REST.
+     * Se ejecuta en un coroutine para no bloquear la UI.
      */
     private fun processServer(consecutivo: Int, uuid: String, rawQr: String, time: Long) {
         showResult("⏳ Verificando en servidor...", "#2196F3")
         updateCooldown(rawQr, time)
 
-        Thread {
-            val dbHelper = DatabaseHelper(this)
-            val serverRepo = ServerRepository.fromConfig(dbHelper)
-
+        CoroutineScope(Dispatchers.IO).launch {
             try {
-                serverRepo.connect()
-                val result = serverRepo.verifyAndConsume(consecutivo, uuid)
-                serverRepo.disconnect()
+                Log.d("MainActivity", "Iniciando verificación API: id=$consecutivo, code=$uuid")
+                val dbHelper = DatabaseHelper(this@MainActivity)
+                val apiRepo = ApiRepository.fromConfig(dbHelper)
+
+                Log.d("MainActivity", "Llamando a API...")
+                val result = apiRepo.verifyAndConsume(consecutivo, uuid)
+                Log.d("MainActivity", "Resultado: $result")
+
                 dbHelper.close()
 
                 runOnUiThread {
                     when (result) {
-                        is ServerRepository.ServerResult.Success ->
+                        is ApiRepository.ApiResult.Success ->
                             showResult("✓ Entrada válida — #${result.user.consecutivo}", "#4CAF50")
 
-                        is ServerRepository.ServerResult.NotFound ->
+                        is ApiRepository.ApiResult.NotFound ->
                             showResult("✗ Entrada no válida", "#F44336")
 
-                        is ServerRepository.ServerResult.Error ->
+                        is ApiRepository.ApiResult.Error ->
                             showResult("✗ Error servidor: ${result.message}", "#F44336")
                     }
                 }
             } catch (e: Exception) {
-                serverRepo.disconnect()
-                dbHelper.close()
+                Log.e("MainActivity", "Error en processServer", e)
                 runOnUiThread {
-                    showResult("✗ No se pudo conectar al servidor", "#F44336")
+                    showResult("✗ Error de conexión: ${e.message}", "#F44336")
                 }
             }
-        }.start()
+        }
     }
 
     // ── UI helpers ───────────────────────────────────────────────────────────

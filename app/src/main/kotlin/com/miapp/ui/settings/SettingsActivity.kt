@@ -23,13 +23,10 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var tvUserCount: TextView
     private lateinit var btnResetSeeders: Button
 
-    // Credenciales servidor
+    // Configuración API
     private lateinit var serverCredentialsSection: LinearLayout
     private lateinit var etHost: EditText
     private lateinit var etPort: EditText
-    private lateinit var etDatabase: EditText
-    private lateinit var etUser: EditText
-    private lateinit var etPassword: EditText
     private lateinit var btnSaveCredentials: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,9 +51,6 @@ class SettingsActivity : AppCompatActivity() {
         serverCredentialsSection = findViewById(R.id.serverCredentialsSection)
         etHost = findViewById(R.id.etHost)
         etPort = findViewById(R.id.etPort)
-        etDatabase = findViewById(R.id.etDatabase)
-        etUser = findViewById(R.id.etUser)
-        etPassword = findViewById(R.id.etPassword)
         btnSaveCredentials = findViewById(R.id.btnSaveCredentials)
     }
 
@@ -79,12 +73,9 @@ class SettingsActivity : AppCompatActivity() {
         // Conteo de usuarios
         updateUserCount()
 
-        // Credenciales guardadas
-        etHost.setText(userRepository.getConfigValue(DatabaseHelper.KEY_SERVER_HOST) ?: "")
-        etPort.setText(userRepository.getConfigValue(DatabaseHelper.KEY_SERVER_PORT) ?: "")
-        etDatabase.setText(userRepository.getConfigValue(DatabaseHelper.KEY_SERVER_DB) ?: "")
-        etUser.setText(userRepository.getConfigValue(DatabaseHelper.KEY_SERVER_USER) ?: "")
-        etPassword.setText(userRepository.getConfigValue(DatabaseHelper.KEY_SERVER_PASSWORD) ?: "")
+        // Configuración API guardada
+        etHost.setText(userRepository.getConfigValue(DatabaseHelper.KEY_API_HOST) ?: "")
+        etPort.setText(userRepository.getConfigValue(DatabaseHelper.KEY_API_PORT) ?: "")
     }
 
     private fun setupListeners() {
@@ -105,7 +96,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         btnSaveCredentials.setOnClickListener {
-            saveCredentials()
+            saveApiConfig()
         }
     }
 
@@ -135,25 +126,19 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun saveCredentials() {
+    private fun saveApiConfig() {
         val host = etHost.text.toString().trim()
         val port = etPort.text.toString().trim()
-        val db = etDatabase.text.toString().trim()
-        val user = etUser.text.toString().trim()
-        val password = etPassword.text.toString()
 
-        if (host.isEmpty() || port.isEmpty() || db.isEmpty() || user.isEmpty()) {
-            Toast.makeText(this, "Host, puerto, base de datos y usuario son obligatorios", Toast.LENGTH_SHORT).show()
+        if (host.isEmpty() || port.isEmpty()) {
+            Toast.makeText(this, "Host y puerto son obligatorios", Toast.LENGTH_SHORT).show()
             return
         }
 
-        userRepository.setConfigValue(DatabaseHelper.KEY_SERVER_HOST, host)
-        userRepository.setConfigValue(DatabaseHelper.KEY_SERVER_PORT, port)
-        userRepository.setConfigValue(DatabaseHelper.KEY_SERVER_DB, db)
-        userRepository.setConfigValue(DatabaseHelper.KEY_SERVER_USER, user)
-        userRepository.setConfigValue(DatabaseHelper.KEY_SERVER_PASSWORD, password)
+        userRepository.setConfigValue(DatabaseHelper.KEY_API_HOST, host)
+        userRepository.setConfigValue(DatabaseHelper.KEY_API_PORT, port)
 
-        Toast.makeText(this, "Credenciales guardadas", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Configuración API guardada", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDestroy() {
